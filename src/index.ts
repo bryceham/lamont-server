@@ -16,6 +16,7 @@ app.use(bodyParser.json());
 app.use(cors({
   origin: corsOrigin,
 }))
+console.log(`Lamont server, using CORS policy ${corsOrigin}`);
 
 app.listen(port, () => {
   console.log(`Lamont server, listening at http://localhost:${port}`);
