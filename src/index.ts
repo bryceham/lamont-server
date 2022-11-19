@@ -38,8 +38,9 @@ const getData = (table: string) => {
   }) 
 }
 app.get('/', (req: express.Request, res: express.Response) => {
-  const data = JSON.parse(req.body);
-  getData(data.table)
+  const data = req.query;
+  const {table = 'messages'} = data;
+  getData(table.toString())
   .then(response => {
     res.status(200).send(response);
   })
@@ -49,7 +50,7 @@ app.get('/', (req: express.Request, res: express.Response) => {
 })
 
 app.get('/login', (req: express.Request, res: express.Response) => {
-  const data = JSON.parse(req.body);
+  const data = req.query;
   const {username, password} = data;
   //TODO: check username and password
   const authToken = uuid();
