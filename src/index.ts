@@ -35,7 +35,8 @@ const getData = (table: string) => {
   }) 
 }
 app.get('/', (req: express.Request, res: express.Response) => {
-  getData('messages')
+  const data = JSON.parse(req.body);
+  getData(data.table)
   .then(response => {
     res.status(200).send(response);
   })
