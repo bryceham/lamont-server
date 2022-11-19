@@ -1,6 +1,7 @@
 import bodyParser from "body-parser";
 import express from "express";
 import pg from "pg";
+import cors from "cors";
 
 const pool = new pg.Pool();
 
@@ -10,6 +11,9 @@ const port = process.env.PORT || 3000;
 app.use(bodyParser.json());
 // app.use(bodyParser.raw({ type: "application/vnd.custom-type" }));
 // app.use(bodyParser.text({ type: "text/html" }));
+app.use(cors({
+  origin: 'https://lamont.app'
+}))
 
 app.listen(port, () => {
   console.log(`Lamont server, listening at http://localhost:${port}`);
