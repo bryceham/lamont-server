@@ -2,17 +2,19 @@ import bodyParser from "body-parser";
 import express from "express";
 import pg from "pg";
 import cors from "cors";
+import { v4 as uuid } from 'uuid';
 
 const pool = new pg.Pool();
 
 const app = express();
 const port = process.env.PORT || 3000;
+const corsOrigin = process.env.CORS_ORIGIN || 'https://lamont.app';
 
 app.use(bodyParser.json());
 // app.use(bodyParser.raw({ type: "application/vnd.custom-type" }));
 // app.use(bodyParser.text({ type: "text/html" }));
 app.use(cors({
-  origin: 'https://lamont.app'
+  origin: corsOrigin,
 }))
 
 app.listen(port, () => {
@@ -43,4 +45,12 @@ app.get('/', (req: express.Request, res: express.Response) => {
   .catch(error => {
     res.status(500).send(error);
   })
+})
+
+app.get('/login', (req: express.Request, res: express.Response) => {
+  const data = JSON.parse(req.body);
+  const {username, password} = data;
+  //TODO: check username and password
+  const authToken = uuid();
+  res.status(200).send({token: authToken});
 })
