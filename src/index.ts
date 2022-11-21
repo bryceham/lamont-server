@@ -48,26 +48,34 @@ app.get('/', (req: express.Request, res: express.Response) => {
 })
 
 app.post('/register', (req: express.Request, res: express.Response) => {
-  console.log(req.body);
   const data = req.body;
   const {username, email, password, password2} = data;
-  if (!password) return res.status(500).send('No password received');
-  if (password !== password2) return res.status(500).send('Passwords do not match');
-  const hashedPassword = hash(password, 12);
-  const userid = uuid();
-  const now = Date.now();
-  //TODO: check user isn't already registered
-  pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUE (${userid}, ${username}, ${username}, ${email}, ${hashedPassword}, to_timestamp(${now} / 1000.0))`, (error: any, results: pg.QueryResult) => {
+  if (!password) return res.status(500).send({Status: 500, Message: 'No password received'});
+  if (password !== password2) return res.status(500).send({Status: 500, Message: 'Passwords do not match'});
+  pool.query(`SELECT * FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
     if (error) {
       throw error;
+    } else {
+      if(results.rows.length > 0) {
+        return res.status(500).send({Status: 500, Message: 'A user is already registered with that email'});
+      } else {
+        const hashedPassword = await hash(password, 12);
+        const userid = uuid();
+        const now = new Date()
+        pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, password, created`, [userid, username, username, email, hashedPassword, now], (error: any, results: pg.QueryResult) => {
+          if (error) {
+            throw error;
+          }
+          console.log(results.rows);
+          //TODO: create and send back an authtoken
+          res.status(200).send({
+            Status: 200,
+            Data: results.rows[0]
+          })
+        })
+      }
     }
-    res.status(200).send({
-      userid: userid,
-      usertag: username,
-      email: email,
-    })
   })
-  // res.status(200).send({token: authToken});
 })
 
 app.post('/login', (req: express.Request, res: express.Response) => {
