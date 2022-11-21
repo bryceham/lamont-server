@@ -2,7 +2,7 @@ import express from "express";
 import pg from "pg";
 import cors from "cors";
 import { v4 as uuid } from 'uuid';
-import {hash} from 'bcrypt';
+import {hash, compare} from 'bcrypt';
 
 const pool = new pg.Pool();
 
@@ -48,8 +48,7 @@ app.get('/', (req: express.Request, res: express.Response) => {
 })
 
 app.post('/register', (req: express.Request, res: express.Response) => {
-  const data = req.body;
-  const {username, email, password, password2} = data;
+  const {username, email, password, password2} = req.body;
   if (!password) return res.status(500).send({Status: 500, Message: 'No password received'});
   if (password !== password2) return res.status(500).send({Status: 500, Message: 'Passwords do not match'});
   pool.query(`SELECT * FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
@@ -59,10 +58,10 @@ app.post('/register', (req: express.Request, res: express.Response) => {
       if(results.rows.length > 0) {
         return res.status(500).send({Status: 500, Message: 'A user is already registered with that email'});
       } else {
-        const hashedPassword = await hash(password, 12);
+        const hashedPassword = await hash(password, 10);
         const userid = uuid();
-        const now = new Date()
-        pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, password, created`, [userid, username, username, email, hashedPassword, now], (error: any, results: pg.QueryResult) => {
+        const now = new Date(); //TODO error returning datetime from database?
+        pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, created`, [userid, username, username, email, hashedPassword, now], (error: any, results: pg.QueryResult) => {
           if (error) {
             throw error;
           }
@@ -78,31 +77,36 @@ app.post('/register', (req: express.Request, res: express.Response) => {
   })
 })
 
-app.post('/login', (req: express.Request, res: express.Response) => {
-  const data = req.body;
-  const {username, email, password} = data;
-  // const password = req.body.password as string;
-  if (!password) return res.status(500).send('No password received');
-  const hashedPassword = hash(password, 10);
-  //TODO: check username and password
-  pool.query(`SELECT * FROM users WHERE `, (error: any, results: pg.QueryResult) => {
-  })
-  const authToken = uuid();
-  const now = Date.now();
-  pool.query(`INSERT INTO authtokens (token, userid, created) VALUE (${authToken}, '', ${now})`, (error: any, results: pg.QueryResult) => {
+app.post('/login', async (req: express.Request, res: express.Response) => {
+  const {email, password} = req.body;
+  if (!password) return res.status(500).send({Status: 500, Message: 'No password received'});
+  pool.query(`SELECT password, userid FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
     if (error) {
       throw error;
+    } else {
+      if(results.rows.length > 0) {
+        const result = await compare(password, results.rows[0].password);
+        if (result === true) {
+          const authToken = uuid();
+          const now = Date.now();
+          const userid = results.rows[0].userid;
+          pool.query(`INSERT INTO authtokens (token, userid, created) VALUES ($1, $2, $3) RETURNING token`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
+            if (error) {
+              throw error;
+            }
+            res.status(200).send({
+              Status: 200,
+              Data: results.rows[0]
+            })
+          })
+        } else {
+          return res.status(500).send({Status: 500, Message: 'Incorrect password'});
+        }
+      } else {
+        return res.status(500).send({Status: 500, Message: 'No user with that email'});
+      }
     }
-    // resolve({
-    //   items: results.rows,
-    //   fields: results.fields,
-    //   command: results.command,
-    //   rowCount: results.rowCount,
-    // });
-    res.status(200).send({
-      username: username,
-      email: email,
-    })
   })
-  res.status(200).send({token: authToken});
 })
+
+//TODO: eslint
