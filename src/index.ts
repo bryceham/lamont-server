@@ -1,4 +1,3 @@
-import bodyParser from "body-parser";
 import express from "express";
 import pg from "pg";
 import cors from "cors";
@@ -11,9 +10,7 @@ const app = express();
 const port = process.env.PORT || 3000;
 const corsOrigin = process.env.CORS_ORIGIN || 'https://lamont.app';
 
-app.use(bodyParser.json());
-// app.use(bodyParser.raw({ type: "application/vnd.custom-type" }));
-// app.use(bodyParser.text({ type: "text/html" }));
+app.use(express.json());
 app.use(cors({
   origin: corsOrigin,
 }))
@@ -51,8 +48,8 @@ app.get('/', (req: express.Request, res: express.Response) => {
 })
 
 app.post('/register', (req: express.Request, res: express.Response) => {
-  const data = JSON.parse(req.body);
-  console.log(data);
+  console.log(req.body);
+  const data = req.body;
   const {username, email, password, password2} = data;
   if (!password) return res.status(500).send('No password received');
   if (password !== password2) return res.status(500).send('Passwords do not match');
