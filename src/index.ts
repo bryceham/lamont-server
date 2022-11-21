@@ -51,7 +51,8 @@ app.get('/', (req: express.Request, res: express.Response) => {
 })
 
 app.post('/register', (req: express.Request, res: express.Response) => {
-  const data = req.body;
+  const data = JSON.parse(req.body);
+  console.log(data);
   const {username, email, password, password2} = data;
   if (!password) return res.status(500).send('No password received');
   if (password !== password2) return res.status(500).send('Passwords do not match');
