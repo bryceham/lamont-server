@@ -3,6 +3,7 @@ import express from "express";
 import pg from "pg";
 import cors from "cors";
 import { v4 as uuid } from 'uuid';
+import {hash} from 'bcrypt';
 
 const pool = new pg.Pool();
 
@@ -49,10 +50,53 @@ app.get('/', (req: express.Request, res: express.Response) => {
   })
 })
 
-app.get('/login', (req: express.Request, res: express.Response) => {
-  const data = req.query;
-  const {username, password} = data;
+app.post('/register', (req: express.Request, res: express.Response) => {
+  const data = req.body;
+  const {username, email, password, password2} = data;
+  if (!password) return res.status(500).send('No password received');
+  if (password !== password2) return res.status(500).send('Passwords do not match');
+  const hashedPassword = hash(password, 12);
+  const userid = uuid();
+  const now = Date.now();
+  //TODO: check user isn't already registered
+  pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUE (${userid}, ${username}, ${username}, ${email}, ${hashedPassword}, to_timestamp(${now} / 1000.0))`, (error: any, results: pg.QueryResult) => {
+    if (error) {
+      throw error;
+    }
+    res.status(200).send({
+      userid: userid,
+      usertag: username,
+      email: email,
+    })
+  })
+  // res.status(200).send({token: authToken});
+})
+
+app.post('/login', (req: express.Request, res: express.Response) => {
+  const data = req.body;
+  const {username, email, password} = data;
+  // const password = req.body.password as string;
+  if (!password) return res.status(500).send('No password received');
+  const hashedPassword = hash(password, 10);
   //TODO: check username and password
+  pool.query(`SELECT * FROM users WHERE `, (error: any, results: pg.QueryResult) => {
+  })
   const authToken = uuid();
+  const now = Date.now();
+  pool.query(`INSERT INTO authtokens (token, userid, created) VALUE (${authToken}, '', ${now})`, (error: any, results: pg.QueryResult) => {
+    if (error) {
+      throw error;
+    }
+    // resolve({
+    //   items: results.rows,
+    //   fields: results.fields,
+    //   command: results.command,
+    //   rowCount: results.rowCount,
+    // });
+    res.status(200).send({
+      username: username,
+      email: email,
+    })
+  })
   res.status(200).send({token: authToken});
 })
