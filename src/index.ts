@@ -61,16 +61,17 @@ app.post('/register', (req: express.Request, res: express.Response) => {
         const hashedPassword = await hash(password, 10);
         const userid = uuid();
         const now = new Date(); //TODO error returning datetime from database?
-        pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, created`, [userid, username, username, email, hashedPassword, now], (error: any, results: pg.QueryResult) => {
+        pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, created`, [userid, username, username, email, hashedPassword, now], async (error: any, results: pg.QueryResult) => {
           if (error) {
             throw error;
           }
           console.log(results.rows);
-          //TODO: create and send back an authtoken
-          res.status(200).send({
+          const authToken = await createAuthToken(userid);
+          if (authToken === false) return res.status(200).send({Status: 200, Message: 'User was successfully registered however there was an error generating auth token'});
+          return res.status(200).send({
             Status: 200,
-            Data: results.rows[0]
-          })
+            Data: authToken
+          });
         })
       }
     }
@@ -87,18 +88,13 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
       if(results.rows.length > 0) {
         const result = await compare(password, results.rows[0].password);
         if (result === true) {
-          const authToken = uuid();
-          const now = Date.now();
           const userid = results.rows[0].userid;
-          pool.query(`INSERT INTO authtokens (token, userid, created) VALUES ($1, $2, $3) RETURNING token`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
-            if (error) {
-              throw error;
-            }
-            res.status(200).send({
-              Status: 200,
-              Data: results.rows[0]
-            })
-          })
+          const authToken = await createAuthToken(userid);
+          if (authToken === false) return res.status(500).send({Status: 500, Message: 'Error generating auth token'});
+          return res.status(200).send({
+            Status: 200,
+            Data: authToken
+          });
         } else {
           return res.status(500).send({Status: 500, Message: 'Incorrect password'});
         }
@@ -110,3 +106,16 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
 })
 
 //TODO: eslint
+
+function createAuthToken(userid: string): Array<pg.QueryResultRow>|boolean {
+  const authToken = uuid();
+  const now = Date.now();
+  pool.query(`INSERT INTO authtokens (token, userid, created) VALUES ($1, $2, $3) RETURNING token`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
+    if (error) {
+      throw error;
+    }
+    if (results.rows.length > 0) return results.rows[0];
+    else return false;
+  })
+  return false;
+}
