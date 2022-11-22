@@ -66,7 +66,7 @@ app.post('/register', (req: express.Request, res: express.Response) => {
             throw error;
           }
           console.log(results.rows);
-          const authToken = await createAuthToken(userid);
+          const authToken = await createAuthToken(results.rows[0].userid);
           if (authToken === false) return res.status(200).send({Status: 200, Message: 'User was successfully registered however there was an error generating auth token'});
           return res.status(200).send({
             Status: 200,
