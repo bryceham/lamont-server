@@ -1,10 +1,9 @@
 import express from "express";
 import pg from "pg";
+import { query } from "./db";
 import cors from "cors";
 import { v4 as uuid } from 'uuid';
 import {hash, compare} from 'bcrypt';
-
-const pool = new pg.Pool();
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -20,55 +19,55 @@ app.listen(port, () => {
   console.log(`Lamont server, listening at http://localhost:${port}`);
 });
 
-const getData = (table: string) => {
-  return new Promise(function(resolve, reject) {
-    pool.query(`SELECT * FROM ${table} ORDER BY id ASC`, (error: any, results: pg.QueryResult) => {
-      if (error) {
-        reject(error)
-      }
-      resolve({
-        items: results.rows,
-        fields: results.fields,
-        command: results.command,
-        rowCount: results.rowCount,
-      });
-    })
-  }) 
-}
+// const getData = (table: string) => {
+//   return new Promise(function(resolve, reject) {
+//     query(`SELECT * FROM ${table} ORDER BY id ASC`, (error: any, results: pg.QueryResult) => {
+//       if (error) {
+//         reject(error)
+//       }
+//       resolve({
+//         items: results.rows,
+//         fields: results.fields,
+//         command: results.command,
+//         rowCount: results.rowCount,
+//       });
+//     })
+//   }) 
+// }
 app.get('/', (req: express.Request, res: express.Response) => {
   const data = req.query;
   const {table = 'messages'} = data;
-  getData(table.toString())
-  .then(response => {
-    res.status(200).send(response);
-  })
-  .catch(error => {
-    res.status(500).send(error);
-  })
+  // getData(table.toString())
+  // .then(response => {
+  //   res.status(200).send(response);
+  // })
+  // .catch(error => {
+  //   res.status(500).send(error);
+  // })
 })
 
 app.post('/register', (req: express.Request, res: express.Response) => {
   const {username, email, password, password2} = req.body;
   if (!password) return res.status(500).send({Status: 500, Message: 'No password received'});
   if (password !== password2) return res.status(500).send({Status: 500, Message: 'Passwords do not match'});
-  pool.query(`SELECT * FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
+  query(`SELECT * FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
     if (error) {
       throw error;
     } else {
       if(results.rows.length > 0) {
-        return res.status(500).send({Status: 500, Message: 'A user is already registered with that email'});
+        res.status(500).send({Status: 500, Message: 'A user is already registered with that email'});
       } else {
         const hashedPassword = await hash(password, 10);
         const userid = uuid();
         const now = new Date(); //TODO error returning datetime from database?
-        pool.query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, created`, [userid, username, username, email, hashedPassword, now], async (error: any, results: pg.QueryResult) => {
+        query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, created`, [userid, username, username, email, hashedPassword, now], async (error: any, results: pg.QueryResult) => {
           if (error) {
             throw error;
           }
           console.log(results.rows);
           const authToken = await createAuthToken(results.rows[0].userid);
-          if (authToken === false) return res.status(200).send({Status: 200, Message: 'User was successfully registered however there was an error generating auth token'});
-          return res.status(200).send({
+          if (authToken === false) res.status(200).send({Status: 200, Message: 'User was successfully registered however there was an error generating auth token'});
+          else res.status(200).send({
             Status: 200,
             Data: authToken
           });
@@ -80,8 +79,8 @@ app.post('/register', (req: express.Request, res: express.Response) => {
 
 app.post('/login', async (req: express.Request, res: express.Response) => {
   const {email, password} = req.body;
-  if (!password) return res.status(500).send({Status: 500, Message: 'No password received'});
-  pool.query(`SELECT password, userid FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
+  if (!password) res.status(500).send({Status: 500, Message: 'No password received'});
+  else query(`SELECT password, userid FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
     if (error) {
       throw error;
     } else {
@@ -90,16 +89,16 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
         if (result === true) {
           const userid = results.rows[0].userid;
           const authToken = await createAuthToken(userid);
-          if (authToken === false) return res.status(500).send({Status: 500, Message: 'Error generating auth token'});
-          return res.status(200).send({
+          if (authToken === false) res.status(500).send({Status: 500, Message: 'Error generating auth token'});
+          else res.status(200).send({
             Status: 200,
             Data: authToken
           });
         } else {
-          return res.status(500).send({Status: 500, Message: 'Incorrect password'});
+          res.status(500).send({Status: 500, Message: 'Incorrect password'});
         }
       } else {
-        return res.status(500).send({Status: 500, Message: 'No user with that email'});
+        res.status(500).send({Status: 500, Message: 'No user with that email'});
       }
     }
   })
@@ -110,7 +109,7 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
 function createAuthToken(userid: string): Array<pg.QueryResultRow>|boolean {
   const authToken = uuid();
   const now = Date.now();
-  pool.query(`INSERT INTO authtokens (token, userid, created) VALUES ($1, $2, $3) RETURNING token`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
+  query(`INSERT INTO authtokens (token, userid, created) VALUES ($1, $2, $3) RETURNING token`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
     if (error) {
       throw error;
     }
