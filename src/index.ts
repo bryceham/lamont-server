@@ -59,7 +59,7 @@ app.post('/register', (req: express.Request, res: express.Response) => {
       } else {
         const hashedPassword = await hash(password, 10);
         const userid = uuid();
-        const now = new Date(); //TODO error returning datetime from database?
+        const now = new Date();
         query(`INSERT INTO users (userid, name, usertag, email, password, created) VALUES ($1, $2, $3, $4, $5, $6) RETURNING userid, name, usertag, email, created`, [userid, username, username, email, hashedPassword, now], async (error: any, results: pg.QueryResult) => {
           if (error) {
             throw error;
@@ -109,7 +109,7 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
 function createAuthToken(userid: string): Array<pg.QueryResultRow>|boolean {
   const authToken = uuid();
   const now = Date.now();
-  query(`INSERT INTO authtokens (token, userid, created) VALUES ($1, $2, $3) RETURNING token`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
+  query(`INSERT INTO authtokens (tokenid, userid, created) VALUES ($1, $2, $3) RETURNING tokenid`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
     if (error) {
       throw error;
     }
