@@ -108,7 +108,7 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
 
 function createAuthToken(userid: string): Array<pg.QueryResultRow>|boolean {
   const authToken = uuid();
-  const now = Date.now();
+  const now = new Date();
   query(`INSERT INTO authtokens (tokenid, userid, created) VALUES ($1, $2, $3) RETURNING tokenid`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
     if (error) {
       throw error;
