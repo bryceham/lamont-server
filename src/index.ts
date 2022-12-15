@@ -106,15 +106,17 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
 
 //TODO: eslint
 
-function createAuthToken(userid: string): Array<pg.QueryResultRow>|boolean {
+function createAuthToken(userid: string): Promise<Boolean|String> {
   const authToken = uuid();
   const now = new Date();
-  query(`INSERT INTO authtokens (tokenid, userid, created) VALUES ($1, $2, $3) RETURNING tokenid`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
-    if (error) {
-      throw error;
-    }
-    if (results.rows.length > 0) return results.rows[0];
-    else return false;
+  return new Promise((resolve, reject) => {
+    query(`INSERT INTO authtokens (tokenid, userid, created) VALUES ($1, $2, $3) RETURNING tokenid`, [authToken, userid, now], (error: any, results: pg.QueryResult) => {
+      if (error) {
+        reject(error);
+        throw error;
+      }
+      if (results.rows.length > 0) resolve(results.rows[0].tokenid);
+      else resolve(false);
+    });
   })
-  return false;
 }
