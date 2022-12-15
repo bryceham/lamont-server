@@ -46,7 +46,7 @@ app.get('/', (req: express.Request, res: express.Response) => {
   // })
 })
 
-app.post('/register', (req: express.Request, res: express.Response) => {
+app.post('/auth/register', (req: express.Request, res: express.Response) => {
   const {username, email, password, password2} = req.body;
   if (!password) return res.status(500).send({Status: 500, Message: 'No password received'});
   if (password !== password2) return res.status(500).send({Status: 500, Message: 'Passwords do not match'});
@@ -77,7 +77,7 @@ app.post('/register', (req: express.Request, res: express.Response) => {
   })
 })
 
-app.post('/login', async (req: express.Request, res: express.Response) => {
+app.post('/auth/login', async (req: express.Request, res: express.Response) => {
   const {email, password} = req.body;
   if (!password) res.status(500).send({Status: 500, Message: 'No password received'});
   else query(`SELECT password, userid FROM users WHERE email = $1`, [email], async (error: any, results: pg.QueryResult) => {
@@ -99,6 +99,29 @@ app.post('/login', async (req: express.Request, res: express.Response) => {
         }
       } else {
         res.status(500).send({Status: 500, Message: 'No user with that email'});
+      }
+    }
+  })
+})
+
+app.post('/auth/validate', async (req: express.Request, res: express.Response) => {
+  const {authtoken} = req.body;
+  query(`SELECT * FROM authtokens WHERE tokenid = $1`, [authtoken], async (error: any, results: pg.QueryResult) => {
+    if (error) {
+      throw error;
+    } else {
+      if(results.rows.length > 0) {
+        const userid = results.rows[0].userid;
+        //TODO: return user record instead of just userid
+        //TODO: update authtoken created date with current date time to indicate token is still in active use
+        res.status(200).send({
+          Status: 200,
+          Data: {
+            userid: userid,
+          }
+        });
+      } else {
+        res.status(500).send({Status: 500, Message: 'Your authtoken is invalid, please log in again.'});
       }
     }
   })
