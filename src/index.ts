@@ -13,6 +13,7 @@ app.use(express.json());
 app.use(cors({
   origin: corsOrigin,
 }))
+app.disable('x-powered-by')
 console.log(`Lamont server, using CORS policy ${corsOrigin}`);
 
 app.listen(port, () => {
