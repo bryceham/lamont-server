@@ -5,6 +5,8 @@ import cors from "cors";
 import { v4 as uuid } from 'uuid';
 import {hash, compare} from 'bcrypt';
 
+import cleanUpExpiredAuthTokens from "./bp/ExpiredAuthTokens";
+
 const app = express();
 const port = process.env.PORT || 3000;
 const corsOrigin = process.env.CORS_ORIGIN || 'https://lamont.app';
@@ -15,6 +17,25 @@ app.use(cors({
 }))
 app.disable('x-powered-by')
 console.log(`Lamont server, using CORS policy ${corsOrigin}`);
+
+setInterval(async () => {
+  console.log('Running hourly background processes');
+  console.log('Cleaning up expired authtokens...');
+  const expiredTokens = await cleanUpExpiredAuthTokens();
+  console.log(`${expiredTokens} expired authtokens cleaned up`);
+  console.log('Hourly background processes completed');
+}, 1000 * 60 * 60)
+
+// // custom 404
+// app.use((req, res, next) => {
+//   res.status(404).send({Status: 404, Data: 'Route not found.'})
+// })
+
+// // custom error handler
+// app.use((err, req, res, next) => {
+//   console.error(err.stack)
+//   res.status(500).send({Status: 500, Data: 'Something went wrong.'})
+// })
 
 app.listen(port, () => {
   console.log(`Lamont server, listening at http://localhost:${port}`);
