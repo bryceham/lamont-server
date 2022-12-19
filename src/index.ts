@@ -19,11 +19,20 @@ app.disable('x-powered-by')
 console.log(`Lamont server, using CORS policy ${corsOrigin}`);
 
 setInterval(async () => {
+  const start = Date.now();
   console.log('Running hourly background processes');
   console.log('Cleaning up expired authtokens...');
   const expiredTokens = await cleanUpExpiredAuthTokens();
   console.log(`${expiredTokens} expired authtokens cleaned up`);
-  console.log('Hourly background processes completed');
+  const finish = Date.now();
+  const time = finish - start;
+  const now = new Date();
+  console.log(`Hourly background processes completed in ${time}ms`);
+  query(`INSERT INTO BackgroundProcessesLog (timestamp, time, records) VALUES ($1, $2, $3)`, [now, time, expiredTokens], async (error: any, results: pg.QueryResult) => {
+    if (error) {
+      throw error;
+    }
+  })
 }, 1000 * 60 * 60)
 
 // // custom 404
